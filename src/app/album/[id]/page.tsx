@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { Suspense, useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { User } from '@supabase/supabase-js';
 import { supabase, Album, Photo } from '@/lib/supabase';
@@ -23,7 +23,7 @@ import {
   Lock,
 } from 'lucide-react';
 
-export default function AlbumDetailPage() {
+function AlbumDetailContent() {
   const params = useParams();
   const albumId = params.id as string;
 
@@ -45,6 +45,7 @@ export default function AlbumDetailPage() {
   const [copied, setCopied] = useState(false);
 
   const fetchData = useCallback(async () => {
+    if (!albumId) return;
     setLoading(true);
     const { data: albumData } = await supabase
       .from('albums')
@@ -72,7 +73,6 @@ export default function AlbumDetailPage() {
       setUser(session?.user ?? null);
     });
 
-    // Real-time update saat ada foto baru atau like baru
     const channel = supabase
       .channel(`album-${albumId}`)
       .on(
@@ -88,13 +88,11 @@ export default function AlbumDetailPage() {
     };
   }, [albumId, fetchData]);
 
-  // Daftar unik kontributor untuk dropdown filter
   const contributors = useMemo(() => {
     const names = new Set(photos.map((p) => p.contributor_name));
     return Array.from(names);
   }, [photos]);
 
-  // Hasil filter & pencarian cerdas
   const filteredPhotos = useMemo(() => {
     return photos
       .filter((p) => {
@@ -161,7 +159,11 @@ export default function AlbumDetailPage() {
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] text-zinc-300">
-                  {album.is_public ? <Globe className="h-3 w-3 text-emerald-400" /> : <Lock className="h-3 w-3 text-amber-400" />}
+                  {album.is_public ? (
+                    <Globe className="h-3 w-3 text-emerald-400" />
+                  ) : (
+                    <Lock className="h-3 w-3 text-amber-400" />
+                  )}
                   {album.is_public ? 'Pameran Publik' : 'Privat'}
                 </span>
                 <span className="text-xs text-zinc-500">Kurator: {album.owner_name}</span>
@@ -341,5 +343,19 @@ export default function AlbumDetailPage() {
         onClose={() => setIsExhibitionOpen(false)}
       />
     </div>
+  );
+}
+
+export default function AlbumDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-zinc-400">
+          Memuat ruang galeri Lumina...
+        </div>
+      }
+    >
+      <AlbumDetailContent />
+    </Suspense>
   );
 }
